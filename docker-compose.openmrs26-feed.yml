@@ -1,0 +1,20 @@
+services:
+  feed-mediator:
+    volumes:
+      - type: bind
+        source: ./feed-mediator/feed-watcher.py
+        target: /app/feed-watcher.py
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${HIS_ATOMFEED_CA_FILE:?indique la CA de OpenMRS}
+        target: /run/certs/his225-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${HIS_ATOMFEED_CHECKPOINT_FILE:?indique el checkpoint existente}
+        target: /app/seen_entries.json
+        bind:
+          create_host_path: false

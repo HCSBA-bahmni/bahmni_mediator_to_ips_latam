@@ -134,12 +134,17 @@ def get_feed():
     print(f"[INFO] Solicitando feed desde: {FEED_URL}")
     auth = (OPENMRS_USER, OPENMRS_PASS) if OPENMRS_USER else None
     try:
-        r = requests.get(
-            FEED_URL,
-            auth=auth,
-            verify=False,
-            timeout=10
-        )
+        # OpenMRS 2.6 authenticates this feed through the REST session cookie.
+        session_url = FEED_URL.split("/ws/atomfeed/", 1)[0] + "/ws/rest/v1/session"
+        ca = "/run/certs/his225-ca.pem"
+        with requests.Session() as connection:
+            if not auth or not all(auth):
+                raise RuntimeError("Faltan credenciales del consumidor de AtomFeed")
+            response = connection.get(session_url, auth=auth, verify=ca, timeout=10)
+            response.raise_for_status()
+            if response.json().get("authenticated") is not True:
+                raise RuntimeError("OpenMRS no autenticó al consumidor de AtomFeed")
+            r = connection.get(FEED_URL, verify=ca, timeout=10)
         print(f"[INFO] Código de respuesta del feed: {r.status_code}")
         if r.status_code == 200:
             content_type = r.headers.get("Content-Type")
@@ -171,7 +176,7 @@ if __name__ == '__main__':
     if not FEED_URL:
         print("[ERROR] Falta ATOM_FEED_URL en variables de entorno.")
     if not OPENMRS_USER:
-        print("[WARN] OPENMRS_USER no definido: se consultará el feed sin autenticación.")
+        print("[WARN] OPENMRS_USER no definido: falta configurar la cuenta del consumidor.")
     while True:
         print("\n🔁 Nueva iteración de polling...")
         feed = get_feed()
